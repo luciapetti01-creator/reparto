@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Reparto</title><meta name="theme-color" content="#1f4d39"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Reparto">
+<style>
+:root{--bg:#f3efe6;--card:#fffdf8;--ink:#1e2a22;--mu:#6b756d;--line:#e6e0d2;--ac:#2e6b4f;--acink:#fff;--soft:#e3efe8;--hd1:#1f4d39;--hd2:#35805e;
+--run-bg:#fdecc8;--run:#8a5a0b;--ok-bg:#d9f1e2;--ok:#17673f;--late-bg:#fbdedb;--late:#a8302a}
+@media(prefers-color-scheme:dark){:root{--bg:#111613;--card:#1a221d;--ink:#e8eee9;--mu:#9aa89e;--line:#2a352d;--ac:#6fcf97;--acink:#0f1a13;--soft:#1f3a2b;--hd1:#14211a;--hd2:#1f3a2b;
+--run-bg:#3a2e12;--run:#f0c36d;--ok-bg:#16382a;--ok:#7fe0a8;--late-bg:#3d1c1a;--late:#ff9b92}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:92px}
+#hd{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,var(--hd1),var(--hd2));color:#fff;padding:16px 18px 14px;border-radius:0 0 22px 22px;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+#hd h1{margin:0;font-size:21px;font-weight:700}#hd .sub{font-size:12.5px;opacity:.82;margin-top:2px}
+#app{max-width:640px;margin:auto;padding:6px 14px 0}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:150px;background:none;border:0;color:var(--mu);font:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px}
+nav button span{font-size:21px;line-height:1}nav button.on{color:var(--ac);font-weight:700;background:var(--soft)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.card.tap{cursor:pointer}.card.tap:active{transform:scale(.99)}
+.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between;align-items:flex-start}.grow{flex:1;min-width:0}
+h2.sec{font-size:12px;letter-spacing:.9px;text-transform:uppercase;color:var(--mu);margin:24px 4px 2px;font-weight:700}
+.meta{font-size:13px;color:var(--mu);margin-top:3px}.lt{color:var(--late);font-weight:600}
+.bd{font-size:11px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap;flex:none}
+.bd.run{background:var(--run-bg);color:var(--run)}.bd.ok{background:var(--ok-bg);color:var(--ok)}.bd.late{background:var(--late-bg);color:var(--late)}
+.btn{background:var(--ac);color:var(--acink);border:0;border-radius:999px;padding:10px 17px;font:inherit;font-size:14px;font-weight:600;margin:10px 8px 0 0}
+.btn.sec{background:transparent;color:var(--ac);border:1.5px solid var(--ac)}.btn.dng{background:transparent;color:var(--late);border:1.5px solid var(--late)}
+input,select,textarea{width:100%;margin:5px 0;padding:11px 13px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:15px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ac)}
+label.l{display:block;font-size:12px;color:var(--mu);margin:8px 2px 0}
+details summary{font-weight:700;color:var(--ac);cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
+.note{border-left:4px solid #d68a2e;background:var(--run-bg);padding:9px 11px;border-radius:0 12px 12px 0;margin:10px 0 2px;font-size:14px}
+.pre{white-space:pre-wrap;margin:8px 0 0}.err{color:var(--late);font-size:14px}.empty{color:var(--mu);text-align:center;padding:18px 8px;font-size:14px}
+.faces{display:flex}.faces>*{margin-left:-9px;border:2px solid var(--card)}.faces>*:first-child{margin-left:0}
+</style></head><body>
+<div id="hd"></div><div id="app">Caricamento…</div><nav id="nav" style="display:none"></nav>
+<script>
+let ME,TOKEN=null,R,SQ,LASTSQ,NOMI=[],FOTO=null,G;
+const $=s=>document.getElementById(s),E=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const API_URL='https://script.google.com/macros/s/AKfycbycpyZ_B8a3sgRG-BobbYXuyfLU3Y4-i7ajZ-igOIU-kkKZVsds4GRDuWwYH6EL25Y3/exec';
+function run(fn,...a){return fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({token:TOKEN,fn:fn,args:a})})
+  .then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error);return j.data})
+  .catch(e=>{let m=String(e.message);
+    if(m.includes('SESSIONE_SCADUTA')){TOKEN=null;try{sessionStorage.removeItem('tk')}catch(x){}loginView('Sessione scaduta: rientra.')}
+    else{if(/Failed to fetch|NetworkError|Load failed/i.test(m))e=new Error('Connessione non riuscita. Riprova.');
+      else if(/Unexpected token|JSON/i.test(m))e=new Error('Il server non ha risposto correttamente. Riprova tra poco.');
+      if(fn!=='login')alert(e.message)}
+    throw e})}
+
+// ---------- struttura: intestazione, menu in basso, tasto indietro ----------
+function page(t,sub,html,tab){$('hd').innerHTML=`<h1>${E(t)}</h1>${sub?`<div class="sub">${E(sub)}</div>`:''}`;$('app').innerHTML=html;renderNav(tab);window.scrollTo(0,0)}
+function renderNav(tab){const n=$('nav');if(!ME){n.style.display='none';return}n.style.display='flex';
+  const t=ME.ruolo==='capo'?[['home','🏕️','Squadriglie'],['imprese','📌','Imprese'],['gestione','⚙️','Gestione'],['profilo','👤','Profilo']]
+   :[['home','🏕️','Squadriglia'],...(ME.impreseSq?[['imprese','📌','Imprese']]:[]),['profilo','👤','Profilo']];
+  n.innerHTML=t.map(x=>`<button class="${x[0]===tab?'on':''}" onclick="nav('${x[0]}')"><span>${x[1]}</span>${x[2]}</button>`).join('')}
+const VIEWS={home:()=>ME.ruolo==='capo'?riepilogo():miaSq(),imprese:()=>imprese(),gestione:()=>gestione(),profilo:()=>profilo(),squadriglia:a=>squadriglia(a),ragazzo:a=>ragazzo(a)};
+function nav(f,a){const st={f:f,a:a===undefined?null:a};
+  try{if(window.google&&google.script&&google.script.history)google.script.history.push(st,{},f);else history.pushState(st,'')}catch(x){}
+  VIEWS[f](a)}
+let histOk=false;
+function histInit(){if(histOk)return;histOk=true;const go=st=>{if(ME)(VIEWS[st&&st.f]||VIEWS.home)(st&&st.a)};
+  try{if(window.google&&google.script&&google.script.history){google.script.history.setChangeHandler(e=>go(e&&e.state));google.script.history.replace({f:'home',a:null},{},'home')}
+  else window.onpopstate=e=>go(e.state)}catch(x){}}
+
+// ---------- accesso ----------
+function loginView(msg){ME=null;$('hd').innerHTML='<h1>Reparto</h1><div class="sub">Accedi</div>';renderNav();
+  $('app').innerHTML=`<div class="card"><p class="meta" style="margin-top:0">Entra con la tua email e il PIN che ti ha dato il capo reparto.</p>
+  <input id="le" type="email" placeholder="Email" autocomplete="username">
+  <input id="lp" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password" onkeydown="if(event.key==='Enter')doLogin()">
+  <button class="btn" onclick="doLogin()">Entra</button><p class="err" id="lm">${E(msg||'')}</p></div>`}
+async function doLogin(){try{TOKEN=await run('login',$('le').value,$('lp').value)}catch(e){$('lm').textContent=e.message;return}
+  try{sessionStorage.setItem('tk',TOKEN)}catch(x){}init()}
+async function esci(){try{await run('logout')}catch(e){}TOKEN=null;try{sessionStorage.removeItem('tk')}catch(x){}loginView()}
+async function init(){try{TOKEN=sessionStorage.getItem('tk')}catch(x){}
+  if(!TOKEN)return loginView();
+  try{ME=await run('getMe')}catch(e){return}
+  histInit();VIEWS.home()}
+function profilo(){page('Profilo',ME.email,`<div class="card"><b>${E(ME.email)}</b><div class="meta">${ME.ruolo==='capo'?'Capo reparto':'Squadriglia '+E(ME.squadriglia)}</div></div>
+  <h2 class="sec">Cambia PIN</h2><div class="card">
+  <input id="p0" type="password" inputmode="numeric" placeholder="PIN attuale">
+  <input id="p1" type="password" inputmode="numeric" placeholder="Nuovo PIN (da 4 a 8 cifre)">
+  <input id="p2" type="password" inputmode="numeric" placeholder="Ripeti il nuovo PIN">
+  <button class="btn" onclick="salvaPin()">Salva PIN</button><p class="err" id="pm"></p></div>
+  <button class="btn dng" onclick="esci()">Esci</button>`,'profilo')}
+async function salvaPin(){if($('p1').value!==$('p2').value){$('pm').textContent='I due PIN nuovi non coincidono.';return}
+  await run('cambiaPin',$('p0').value,$('p1').value);alert('PIN cambiato.');profilo()}
+
+// ---------- utilità ----------
+const OA='<option value="1">1° anno</option><option value="2">2° anno</option><option value="3">3° anno</option><option value="4">4° anno</option>';
+const fatta=s=>['completato','completata','fatto','conquistata'].includes(s);
+const ISO=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')?s:'';
+const dataIt=s=>ISO(s)?s.split('-').reverse().join('/'):s;
+async function caricaFoto(f){if(!FOTO||f)FOTO=await run('getFoto');return FOTO}
+function av(id,nome,px){const f=FOTO&&FOTO[id],st=`width:${px}px;height:${px}px;border-radius:50%;flex:none`;
+  return f?`<img src="${f}" style="${st};object-fit:cover">`:`<div style="${st};background:var(--ac);color:var(--acink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:${Math.round(px*.42)}px">${E((nome||'?').charAt(0)).toUpperCase()}</div>`}
+function giorni(iso){const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(iso||'');if(!m)return null;const t=new Date();t.setHours(0,0,0,0);return Math.round((new Date(+m[1],m[2]-1,+m[3])-t)/864e5)}
+const tra=g=>g<0?'in ritardo di '+(-g)+(g===-1?' giorno':' giorni'):g===0?'oggi':g===1?'domani':'tra '+g+' giorni';
+function quando(iso){const g=giorni(iso);if(g===null)return E(iso);return dataIt(iso)+' · <span class="'+(g<0?'lt':'')+'">'+tra(g)+'</span>'}
+const listaB=(b,capo)=>b.slice(0,10).map(m=>`<div class="card"><div class="meta" style="margin:0">${E(m.data)} · Capo reparto</div><p class="pre">${E(m.testo)}</p>${capo?`<button class="btn dng" onclick="eliminaM('${m.id}')">Elimina</button>`:''}</div>`).join('')||'<div class="empty">Nessun messaggio.</div>';
+const listaSc=(sc,capo)=>sc.slice().sort((x,y)=>{const a=giorni(x.data),b=giorni(y.data);return ((b!==null&&b<0)-(a!==null&&a<0))||String(x.data).localeCompare(String(y.data))}).map(x=>{const g=giorni(x.data),late=g!==null&&g<0;
+  return `<div class="card${x.rid?' tap':''}"${x.rid?` onclick="nav('ragazzo','${E(x.rid)}')"`:''}><div class="row sp"><div class="grow"><b>${E(x.titolo)}</b><div class="meta">${x.chi?E(x.chi)+' · ':''}${quando(x.data)}</div></div>
+  <span class="bd ${late?'late':'run'}">${late?'Scaduta':g===null?'—':tra(g)}</span></div>${capo&&x.tipo==='manuale'?`<button class="btn dng" onclick="eliminaSc('${x.id}')">Elimina</button>`:''}</div>`}).join('')||'<div class="empty">Nessuna scadenza.</div>';
+const cardR=r=>`<div class="card tap" onclick="nav('ragazzo','${E(r.id)}')"><div class="row">${av(r.id,r.nome,44)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.ruolo||'—')} · ${E(r.anno)}° anno</div></div><span style="color:var(--mu)">›</span></div></div>`;
+
+// ---------- CAPO ----------
+async function riepilogo(){const [d]=await Promise.all([run('getRiepilogo'),caricaFoto()]);NOMI=Object.keys(d);
+  page('Squadriglie','Tutto il reparto',NOMI.map((sq,i)=>{const m=d[sq];return `<div class="card tap" onclick="nav('squadriglia',NOMI[${i}])"><div class="row"><div class="grow"><b style="font-size:17px">${E(sq)}</b><div class="meta">${m.length} componenti</div></div><div class="faces">${m.slice(0,4).map(r=>av(r.id,r.nome,30)).join('')}</div><span style="color:var(--mu)">›</span></div></div>`}).join('')||'<div class="empty">Nessuna squadriglia: aggiungi i ragazzi da Gestione.</div>','home')}
+async function squadriglia(sq){LASTSQ=sq;
+  const [d,b,sc]=await Promise.all([run('getRiepilogo'),run('getBacheca',sq),run('getScadenze',sq),caricaFoto()]);
+  page('Squadriglia '+sq,'Vista capo reparto',`<h2 class="sec">Bacheca</h2>
+  <div class="card"><textarea id="bt" rows="2" placeholder="Scrivi un messaggio per questa squadriglia"></textarea><button class="btn" onclick="scriviM()">Pubblica</button></div>${listaB(b,true)}
+  <h2 class="sec">Scadenze</h2>
+  <div class="card"><details><summary>＋ Aggiungi una scadenza</summary><input id="sdt" type="date"><input id="stt" placeholder="Cosa scade?"><button class="btn" onclick="salvaSc()">Aggiungi</button></details></div>${listaSc(sc,true)}
+  <h2 class="sec">Componenti</h2>${(d[sq]||[]).map(cardR).join('')||'<div class="empty">Nessun componente.</div>'}
+  <button class="btn sec" onclick="nav('home')">← Indietro</button>`,'home')}
+async function scriviM(){await run('scriviMessaggio',LASTSQ,$('bt').value);squadriglia(LASTSQ)}
+async function eliminaM(id){if(confirm('Eliminare il messaggio?')){await run('eliminaMessaggio',id);squadriglia(LASTSQ)}}
+async function salvaSc(){await run('salvaScadenza',LASTSQ,$('sdt').value,$('stt').value);squadriglia(LASTSQ)}
+async function eliminaSc(id){if(confirm('Eliminare la scadenza?')){await run('eliminaScadenza',id);squadriglia(LASTSQ)}}
+
+// ---------- SQUADRIGLIA ----------
+async function miaSq(){const [d,b,sc]=await Promise.all([run('getMiaSquadriglia'),run('getBacheca'),run('getScadenze'),caricaFoto()]);SQ=d;
+  page('Squadriglia '+d.nome,'La vostra pagina',`<h2 class="sec">Bacheca</h2>${listaB(b,false)}<h2 class="sec">Scadenze</h2>${listaSc(sc,false)}<h2 class="sec">Componenti</h2>`+
+  (d.ragazzi.map(cardR).join('')||'<div class="empty">Nessun componente: chiedi al capo reparto di inserirli.</div>'),'home')}
+
+// ---------- scheda ragazzo ----------
+function badgeVoce(x){if(fatta(x.stato))return '<span class="bd ok">✓ Completata</span>';const g=giorni(x.scadenza);return g!==null&&g<0?'<span class="bd late">Scaduta</span>':'<span class="bd run">In corso</span>'}
+function voce(tipo,x,i,titolo,extra){
+  const capo=ME.ruolo==='capo',ok=fatta(x.stato),b=tipo==='sentiero'?'S':'P';let act='';
+  if(x.id){
+    if(ok){if(capo)act=`<button class="btn dng" onclick="elimina${b}(${i})">Elimina</button>`}
+    else act=`<button class="btn sec" onclick="modifica${b}(${i})">Modifica</button>`+(capo?`<button class="btn sec" onclick="suggerisci('${tipo}',${i})">Suggerimento</button><button class="btn" onclick="completa('${tipo}',${i})">Completata</button>`:'')+`<button class="btn dng" onclick="elimina${b}(${i})">Elimina</button>`}
+  return `<div class="card"><div class="row sp"><div class="grow"><b>${E(titolo)}</b><div class="meta">${extra}${x.scadenza?(ok?'Scadenza '+dataIt(E(x.scadenza)):quando(x.scadenza)):''}</div></div>${badgeVoce(x)}</div>
+  ${x.descrizione?`<p class="pre">${E(x.descrizione)}</p>`:''}${x.note_capo?`<div class="note pre">💬 ${E(x.note_capo)}</div>`:''}${act}</div>`}
+async function ragazzo(id){
+  const [r]=await Promise.all([run('getRagazzo',id),caricaFoto()]);R=r;const a=R.anagrafica,capo=ME.ruolo==='capo';LASTSQ=a.squadriglia;
+  const so=(x,y)=>fatta(x.stato)-fatta(y.stato)||String(x.scadenza||'9').localeCompare(String(y.scadenza||'9'));
+  R.sentiero.sort(so);R.specialita.sort(so);
+  page(a.nome,'Squadriglia '+a.squadriglia,`<div class="card"><div class="row">${av(a.id,a.nome,76)}<div class="grow"><div class="meta" style="margin:0">${E(a.ruolo||'Nessun ruolo')} · ${E(a.anno)}° anno</div>
+  ${a.data_nascita?`<div class="meta">Nato il ${E(a.data_nascita)}</div>`:''}${a.contatto_genitore?`<div class="meta">Genitore: ${E(a.contatto_genitore)}</div>`:''}
+  <button class="btn sec" style="margin-top:8px" onclick="$('fi').click()">Cambia foto</button></div></div></div>
+  <input id="fi" type="file" accept="image/*" style="display:none" onchange="caricaF(this)">
+  <h2 class="sec">Sentiero</h2>${R.sentiero.map((x,i)=>voce('sentiero',x,i,x.obiettivo,x.anno?E(x.anno)+'° anno · ':'')).join('')||'<div class="empty">Nessun obiettivo.</div>'}
+  <details id="dS" class="card"><summary id="sS">＋ Aggiungi obiettivo</summary><input type="hidden" id="sid"><input id="so" placeholder="Obiettivo o impegno">
+  <label class="l">Anno del sentiero</label><select id="sa">${OA}</select><label class="l">Scadenza (facoltativa)</label><input id="sd" type="date">
+  ${capo?`<label class="l">Stato</label><select id="ss"><option value="in corso">In corso</option><option value="completato">Completato</option></select>`:''}
+  <button class="btn" onclick="salvaS()">Salva obiettivo</button></details>
+  <h2 class="sec">Specialità</h2>${R.specialita.map((x,i)=>voce('specialita',x,i,x.specialita,x.anno?E(x.anno)+'° anno · ':'')).join('')||'<div class="empty">Nessuna specialità.</div>'}
+  <details id="dP" class="card"><summary id="sP">＋ Aggiungi specialità</summary><input type="hidden" id="pid"><input id="pn" placeholder="Nome specialità">
+  <textarea id="pdsc" rows="2" placeholder="Descrizione / cosa farete (facoltativa)"></textarea>
+  <label class="l">Anno</label><select id="pa">${OA}</select><label class="l">Scadenza (obbligatoria)</label><input id="pdt" type="date">
+  ${capo?`<label class="l">Stato</label><select id="ps"><option value="in corso">In corso</option><option value="completata">Completata</option></select>`:''}
+  <button class="btn" onclick="salvaP()">Salva specialità</button></details>
+  <button class="btn sec" onclick="${capo?"nav('squadriglia',LASTSQ)":"nav('home')"}">← Indietro</button>`,'home');
+  $('sa').value=a.anno;$('pa').value=a.anno}
+function caricaF(inp){const f=inp.files[0];if(!f)return;const img=new Image(),url=URL.createObjectURL(f);
+  img.onload=async()=>{const c=document.createElement('canvas'),n=160;c.width=c.height=n;const s=Math.min(img.width,img.height);
+    c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,n,n);URL.revokeObjectURL(url);
+    await run('salvaFoto',R.anagrafica.id,c.toDataURL('image/jpeg',0.75));await caricaFoto(true);ragazzo(R.anagrafica.id)};
+  img.onerror=()=>alert('Impossibile leggere questa foto. Prova con un altro file.');img.src=url}
+const apri=(d,s,t)=>{$(d).open=true;$(s).textContent=t;$(d).scrollIntoView({behavior:'smooth'})};
+function modificaS(i){const x=R.sentiero[i];$('sid').value=x.id;$('so').value=x.obiettivo;$('sa').value=x.anno||R.anagrafica.anno;$('sd').value=ISO(x.scadenza);if($('ss'))$('ss').value='in corso';apri('dS','sS','Modifica obiettivo')}
+async function salvaS(){await run('salvaSentiero',{id:$('sid').value,ragazzo_id:R.anagrafica.id,anno:$('sa').value,obiettivo:$('so').value,scadenza:$('sd').value,stato:$('ss')?$('ss').value:'in corso'});ragazzo(R.anagrafica.id)}
+async function eliminaS(i){if(confirm('Eliminare questo obiettivo?')){await run('eliminaSentiero',R.sentiero[i].id);ragazzo(R.anagrafica.id)}}
+function modificaP(i){const x=R.specialita[i];$('pid').value=x.id;$('pn').value=x.specialita;$('pdsc').value=x.descrizione||'';$('pa').value=x.anno||R.anagrafica.anno;$('pdt').value=ISO(x.scadenza);if($('ps'))$('ps').value='in corso';apri('dP','sP','Modifica specialità')}
+async function salvaP(){await run('salvaSpecialita',{id:$('pid').value,ragazzo_id:R.anagrafica.id,specialita:$('pn').value,descrizione:$('pdsc').value,anno:$('pa').value,scadenza:$('pdt').value,stato:$('ps')?$('ps').value:'in corso'});ragazzo(R.anagrafica.id)}
+async function eliminaP(i){if(confirm('Eliminare questa specialità?')){await run('eliminaSpecialita',R.specialita[i].id);ragazzo(R.anagrafica.id)}}
+const voci=t=>t==='sentiero'?R.sentiero:R.specialita;
+async function completa(t,i){if(!confirm('Segnare come completata? Dopo si potrà solo eliminare.'))return;await run('valutaVoce',t,voci(t)[i].id,'completa','');ragazzo(R.anagrafica.id)}
+async function suggerisci(t,i){const x=voci(t)[i],n=prompt('Suggerimento per la squadriglia (vuoto per cancellarlo):',x.note_capo||'');if(n===null)return;await run('valutaVoce',t,x.id,'suggerisci',n);ragazzo(R.anagrafica.id)}
+
+// ---------- IMPRESE ----------
+async function imprese(){const d=await run('getImprese'),capo=ME.ruolo==='capo',BI={bozza:'run','in attesa':'run','da integrare':'late',completata:'ok'};
+  page('Imprese',capo?'Tutte le squadriglie':'Le vostre imprese',(capo?'':`<div class="card"><input id="nt" placeholder="Titolo nuova impresa"><button class="btn" onclick="nuovaImp()">Crea impresa</button></div>`)+
+  (d.map(i=>`<div class="card"><div class="row sp"><div class="grow"><b>${E(i.titolo)}</b><div class="meta">${capo?'Sq. '+E(i.squadriglia)+' · ':''}Fase ${E(i.fase)} di 5</div></div><span class="bd ${BI[i.stato]||'run'}">${E(i.stato)}</span></div>
+  ${i.note_capo?`<div class="note pre">💬 ${E(i.note_capo)}</div>`:''}
+  ${!capo&&(i.stato==='bozza'||i.stato==='da integrare')?`<textarea id="t${i.id}" rows="4" placeholder="Cosa avete fatto in questa fase?">${E(i.contenuto)}</textarea><button class="btn" onclick="inviaImp('${i.id}')">Invia al capo</button>`:(i.contenuto?`<p class="pre">${E(i.contenuto)}</p>`:'')}
+  ${capo&&i.stato==='in attesa'?`<textarea id="n${i.id}" rows="2" placeholder="Nota (opzionale)"></textarea><button class="btn" onclick="valutaImp('${i.id}','approva')">Approva</button><button class="btn sec" onclick="valutaImp('${i.id}','integra')">Da integrare</button>`:''}</div>`).join('')||'<div class="empty">Nessuna impresa.</div>'),'imprese')}
+async function nuovaImp(){await run('creaImpresa',$('nt').value);imprese()}
+async function inviaImp(id){await run('inviaFase',id,$('t'+id).value);imprese()}
+async function valutaImp(id,e){await run('valutaFase',id,e,$('n'+id).value);imprese()}
+
+// ---------- GESTIONE (capo) ----------
+async function gestione(){G=await run('getGestione');
+  const sqs=[...new Set([...G.ragazzi.map(r=>r.squadriglia),...G.utenti.map(u=>u.squadriglia)].filter(Boolean))];
+  page('Gestione','Ragazzi e accessi',`<h2 class="sec">Ragazzi</h2>
+  <details id="dR" class="card"><summary id="sR">＋ Aggiungi ragazzo</summary><input type="hidden" id="rid"><input id="rn" placeholder="Nome e cognome">
+  <input id="rs" placeholder="Squadriglia (es. Falchi)" list="sql"><datalist id="sql">${sqs.map(s=>`<option value="${E(s)}">`).join('')}</datalist>
+  <select id="ra">${OA}</select><select id="rr"><option value="">Nessun ruolo</option><option>capo squadriglia</option><option>vice</option></select>
+  <input id="rd" placeholder="Data di nascita (facoltativa)"><input id="rg" placeholder="Contatto genitore (facoltativo)"><button class="btn" onclick="salvaR()">Salva ragazzo</button></details>
+  ${G.ragazzi.map((r,i)=>`<div class="card"><div class="row">${av(r.id,r.nome,40)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.squadriglia)} · ${E(r.anno)}° anno · ${E(r.ruolo||'nessun ruolo')}</div></div></div>
+  <button class="btn sec" onclick="modificaR(${i})">Modifica</button><button class="btn dng" onclick="eliminaR(${i})">Elimina</button></div>`).join('')}
+  <h2 class="sec">Utenti con accesso</h2>
+  <details id="dU" class="card"><summary id="sU">＋ Aggiungi utente</summary><input id="ue" placeholder="Email"><select id="ur"><option value="squadriglia">Squadriglia</option><option value="capo">Capo reparto</option></select>
+  <input id="us" placeholder="Squadriglia (solo per il ruolo Squadriglia)" list="sql"><button class="btn" onclick="salvaU()">Salva utente</button></details>
+  ${G.utenti.map((u,i)=>`<div class="card"><div class="row sp"><div class="grow"><b>${E(u.email)}</b><div class="meta">${u.ruolo==='capo'?'Capo reparto':'Squadriglia '+E(u.squadriglia)}</div></div><span class="bd ${u.haPin?'ok':'late'}">${u.haPin?'PIN impostato':'Nessun PIN'}</span></div>
+  <button class="btn sec" onclick="modificaU(${i})">Modifica</button><button class="btn sec" onclick="nuovoPin(${i})">${u.haPin?'Nuovo PIN':'Imposta PIN'}</button>${u.email.toLowerCase()===ME.email.toLowerCase()?'':`<button class="btn dng" onclick="eliminaU(${i})">Rimuovi</button>`}</div>`).join('')}`,'gestione')}
+function modificaR(i){const r=G.ragazzi[i];$('rid').value=r.id;$('rn').value=r.nome;$('rs').value=r.squadriglia;$('ra').value=r.anno;$('rr').value=r.ruolo;$('rd').value=r.data_nascita;$('rg').value=r.contatto_genitore;apri('dR','sR','Modifica ragazzo')}
+async function salvaR(){await run('salvaRagazzo',{id:$('rid').value,nome:$('rn').value,squadriglia:$('rs').value,anno:$('ra').value,ruolo:$('rr').value,data_nascita:$('rd').value,contatto_genitore:$('rg').value});gestione()}
+async function eliminaR(i){if(confirm('Eliminare '+G.ragazzi[i].nome+'?')){await run('eliminaRagazzo',G.ragazzi[i].id);gestione()}}
+function modificaU(i){const u=G.utenti[i];$('ue').value=u.email;$('ur').value=u.ruolo;$('us').value=u.squadriglia;apri('dU','sU','Modifica utente')}
+async function salvaU(){await run('salvaUtente',$('ue').value,$('ur').value,$('us').value);gestione()}
+async function eliminaU(i){if(confirm('Rimuovere '+G.utenti[i].email+'?')){await run('eliminaUtente',G.utenti[i].email);gestione()}}
+async function nuovoPin(i){const u=G.utenti[i];if(!confirm('Generare un nuovo PIN per '+u.email+'? Quello vecchio smette di funzionare.'))return;
+  const p=await run('impostaPin',u.email);alert('PIN di '+u.email+': '+p+'\n\nAnnotalo e consegnalo: non verrà più mostrato.');gestione()}
+init();
+</script></body></html>
