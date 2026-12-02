@@ -28,7 +28,11 @@ label.l{display:block;font-size:12px;color:var(--mu);margin:8px 2px 0}
 details summary{font-weight:700;color:var(--ac);cursor:pointer;list-style:none}details summary::-webkit-details-marker{display:none}
 .note{border-left:4px solid #d68a2e;background:var(--run-bg);padding:9px 11px;border-radius:0 12px 12px 0;margin:10px 0 2px;font-size:14px}
 .pre{white-space:pre-wrap;margin:8px 0 0}.err{color:var(--late);font-size:14px}.empty{color:var(--mu);text-align:center;padding:18px 8px;font-size:14px}
-.faces{display:flex}.faces>*{margin-left:-9px;border:2px solid var(--card)}.faces>*:first-child{margin-left:0}
+.faces{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.recap{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:420px;margin:14px auto}
+.tile{aspect-ratio:1/1;border-radius:20px;padding:14px;display:flex;flex-direction:column;justify-content:space-between;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.tile .tl{font-size:11px;font-weight:800;letter-spacing:.5px}.tile .n{font-size:46px;font-weight:800;line-height:1}.tile .tm{font-size:12px;opacity:.85;margin-top:4px}
+.tile.t1,.tile.t2{background:var(--soft);color:var(--ac)}.tile.t3{background:var(--run-bg);color:var(--run)}.tile.t4{background:var(--ok-bg);color:var(--ok)}
 .bd.off{background:var(--soft);color:var(--mu)}
 </style></head><body>
 <div id="hd"></div><div id="app">Caricamento…</div><nav id="nav" style="display:none"></nav>
@@ -101,8 +105,11 @@ const listaSc=(sc,capo)=>sc.slice().sort((x,y)=>{const a=giorni(x.data),b=giorni
 const cardR=r=>`<div class="card tap" onclick="nav('ragazzo','${E(r.id)}')"><div class="row">${av(r.id,r.nome,44)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.ruolo||'—')} · ${E(r.anno)}° anno</div></div><span style="color:var(--mu)">›</span></div></div>`;
 
 // ---------- CAPO ----------
-async function riepilogo(){const [d]=await Promise.all([run('getRiepilogo'),caricaFoto()]);NOMI=Object.keys(d);
-  page('Squadriglie','Tutto il reparto',NOMI.map((sq,i)=>{const m=d[sq];return `<div class="card tap" onclick="nav('squadriglia',NOMI[${i}])"><div class="row"><div class="grow"><b style="font-size:17px">${E(sq)}</b><div class="meta">${m.length} componenti</div></div><div class="faces">${m.slice(0,4).map(r=>av(r.id,r.nome,30)).join('')}</div><span style="color:var(--mu)">›</span></div></div>`}).join('')||'<div class="empty">Nessuna squadriglia: aggiungi i ragazzi da Gestione.</div>','home')}
+async function riepilogo(){const [d,rc]=await Promise.all([run('getRiepilogo'),run('getRecap'),caricaFoto()]);NOMI=Object.keys(d);
+  const tile=(c,ic,l,n,m)=>`<div class="tile ${c}"><div class="tl">${ic} ${l}</div><div><div class="n">${n}</div><div class="tm">${m}</div></div></div>`;
+  page('Squadriglie','Tutto il reparto',`<div class="recap">${tile('t1','🧭','ESPLORATORI',rc.esploratori,'maschi')}${tile('t2','🌿','GUIDE',rc.guide,'femmine')}${tile('t3','🎖️','SPECIALITÀ IN CORSO',rc.specialita+rc.specialitaSq,rc.specialita+' individuali · '+rc.specialitaSq+' di squadriglia')}${tile('t4','🚩','IMPRESE ATTIVE',rc.imprese,'non ancora concluse')}</div>`
+  +(rc.senzaDato?`<p class="meta" style="text-align:center">${rc.senzaDato} ${rc.senzaDato===1?'ragazzo senza':'ragazzi senza'} indicazione esploratore/guida: completa da Gestione.</p>`:'')
+  +(NOMI.map((sq,i)=>{const m=d[sq];return `<div class="card tap" onclick="nav('squadriglia',NOMI[${i}])"><div class="row"><div class="grow"><b style="font-size:17px">${E(sq)}</b><div class="meta">${m.length} componenti</div></div><span style="color:var(--mu)">›</span></div><div class="faces">${m.map(r=>av(r.id,r.nome,34)).join('')}</div></div>`}).join('')||'<div class="empty">Nessuna squadriglia: aggiungi i ragazzi da Gestione.</div>'),'home')}
 const TAPPE=['Scoperta','Competenza','Responsabilità'];
 let SPQ=[];
 const TITOLO={sentiero:'obiettivo',specialita:'specialita',brevetto:'specialita',sq:'specialita'};
@@ -138,7 +145,7 @@ function voce(t,x,i){
     if(ok){if(capo)act=`<button class="btn dng" onclick="eliminaV('${t}',${i})">Elimina</button>`}
     else act=`<button class="btn sec" onclick="modificaV('${t}',${i})">Modifica</button>`+(capo?`<button class="btn sec" onclick="suggerisci('${t}',${i})">Suggerimento</button><button class="btn" onclick="completa('${t}',${i})">Completata</button>`:'')+`<button class="btn dng" onclick="eliminaV('${t}',${i})">Elimina</button>`}
   return `<div class="card"><div class="row sp"><div class="grow"><b>${E(x[TITOLO[t]])}</b><div class="meta">${t==='sentiero'&&x.tappa?'Tappa '+E(x.tappa)+' · ':''}${x.scadenza?((ok||arch)?'Scadenza '+dataIt(E(x.scadenza)):quando(x.scadenza)):''}</div></div>${badgeVoce(x)}</div>
-  ${x.descrizione?`<p class="pre">${E(x.descrizione)}</p>`:''}${x.note_capo?`<div class="note pre">💬 ${E(x.note_capo)}</div>`:''}${act}</div>`}
+  ${x.impegno?`<p class="pre"><b>Impegno:</b> ${E(x.impegno)}</p>`:''}${x.descrizione?`<p class="pre">${E(x.descrizione)}</p>`:''}${x.note_capo?`<div class="note pre">💬 ${E(x.note_capo)}</div>`:''}${act}</div>`}
 const cards=(t,arr)=>arr.map((x,i)=>[x,i]).filter(p=>!p[0].archiviato).map(p=>voce(t,p[0],p[1])).join('');
 function archivio(parti){const by={};let n=0;
   parti.forEach(pt=>pt[1].forEach((x,i)=>{if(!x.archiviato)return;n++;(by[x.archiviato]=by[x.archiviato]||[]).push(voce(pt[0],x,i))}));
@@ -150,7 +157,7 @@ function formV(t,titolo,ph,desc,obbl){const capo=ME.ruolo==='capo';
   <label class="l">Scadenza ${obbl?'(obbligatoria)':'(facoltativa)'}</label><input id="${t}_dt" type="date">
   ${capo?`<label class="l">Stato</label><select id="${t}_s"><option value="in corso">In corso</option><option value="completata">Completata</option></select>`:''}
   <button class="btn" onclick="salvaV('${t}')">Salva</button></details>`}
-function modificaV(t,i){const x=voci(t)[i];$(t+'_id').value=x.id;$(t+'_n').value=x[TITOLO[t]];if($(t+'_d'))$(t+'_d').value=x.descrizione||'';$(t+'_dt').value=ISO(x.scadenza);if($(t+'_s'))$(t+'_s').value='in corso';apri('d_'+t,'s_'+t,'Modifica')}
+function modificaV(t,i){if(t==='sentiero')return modificaMeta(i);const x=voci(t)[i];$(t+'_id').value=x.id;$(t+'_n').value=x[TITOLO[t]];if($(t+'_d'))$(t+'_d').value=x.descrizione||'';$(t+'_dt').value=ISO(x.scadenza);if($(t+'_s'))$(t+'_s').value='in corso';apri('d_'+t,'s_'+t,'Modifica')}
 async function salvaV(t){const d={id:$(t+'_id').value,nome:$(t+'_n').value,scadenza:$(t+'_dt').value,stato:$(t+'_s')?$(t+'_s').value:'in corso'};
   if($(t+'_d'))d.descrizione=$(t+'_d').value;
   if(t==='sq')d.squadriglia=ME.ruolo==='capo'?LASTSQ:'';else d.ragazzo_id=R.anagrafica.id;
@@ -158,6 +165,25 @@ async function salvaV(t){const d={id:$(t+'_id').value,nome:$(t+'_n').value,scade
 async function eliminaV(t,i){if(confirm('Eliminare questa voce?')){await run('eliminaVoce',t,voci(t)[i].id);rinfresca(t)}}
 async function completa(t,i){if(!confirm('Segnare come completata? Dopo si potrà solo eliminare.'))return;await run('valutaVoce',t,voci(t)[i].id,'completa','');rinfresca(t)}
 async function suggerisci(t,i){const x=voci(t)[i],n=prompt('Suggerimento per la squadriglia (vuoto per cancellarlo):',x.note_capo||'');if(n===null)return;await run('valutaVoce',t,x.id,'suggerisci',n);rinfresca(t)}
+
+// ---------- mete e impegni (quante se ne vogliono) ----------
+const rigaMetaH=()=>`<div class="mrow" style="border-top:1px dashed var(--line);margin-top:12px;padding-top:4px"><input class="m_t" placeholder="Meta: cosa voglio raggiungere"><input class="m_i" placeholder="Impegno: cosa farò per arrivarci"><label class="l">Scadenza (facoltativa)</label><input class="m_s" type="date"><button class="btn dng" onclick="this.closest('.mrow').remove()">Togli</button></div>`;
+function addRiga(){$('mt_rows').insertAdjacentHTML('beforeend',rigaMetaH())}
+function meteHtml(att){
+  const arr=R.sentiero.map((x,i)=>[x,i]).filter(p=>!p[0].archiviato);
+  const gr=TAPPE.map(tp=>[tp,arr.filter(p=>(p[0].tappa||att)===tp)]).filter(g=>g[1].length);
+  return (gr.map(g=>`<div class="meta" style="margin:14px 4px 0;font-weight:700">Tappa della ${g[0]}</div>${g[1].map(p=>voce('sentiero',p[0],p[1])).join('')}`).join('')||'<div class="empty">Nessuna meta: premi «Aggiungi mete» per scrivere le mete e i relativi impegni.</div>')
+  +`<details id="d_mete" class="card"><summary id="s_mete">＋ Aggiungi mete</summary><input type="hidden" id="mt_id"><input type="hidden" id="mt_tp"><div id="mt_rows">${rigaMetaH()}</div>
+  <button class="btn sec" id="mt_add" onclick="addRiga()">＋ Aggiungi un'altra meta</button><button class="btn" onclick="salvaMeteV()">Salva</button></details>`}
+function modificaMeta(i){const x=R.sentiero[i];$('mt_id').value=x.id;$('mt_tp').value=x.tappa||'';$('mt_rows').innerHTML=rigaMetaH();
+  const r=document.querySelector('#mt_rows .mrow');r.querySelector('.m_t').value=x.obiettivo||'';r.querySelector('.m_i').value=x.impegno||'';r.querySelector('.m_s').value=ISO(x.scadenza);r.querySelector('.btn').remove();
+  $('mt_add').style.display='none';apri('d_mete','s_mete','Modifica meta')}
+async function salvaMeteV(){
+  const righe=[...document.querySelectorAll('#mt_rows .mrow')].map(r=>({nome:r.querySelector('.m_t').value,impegno:r.querySelector('.m_i').value,scadenza:r.querySelector('.m_s').value}));
+  const id=$('mt_id').value;
+  if(id)await run('salvaVoce','sentiero',Object.assign({id:id,ragazzo_id:R.anagrafica.id,tappa:$('mt_tp').value},righe[0]));
+  else await run('salvaMete',{ragazzo_id:R.anagrafica.id,mete:righe});
+  ragazzo(R.anagrafica.id)}
 
 // ---------- scheda ragazzo ----------
 function tappeHtml(){const capo=ME.ruolo==='capo',f=t=>R.tappe.find(x=>x.tappa===t),prossima=TAPPE.find(t=>!f(t));
@@ -174,7 +200,7 @@ async function ragazzo(id){
   <button class="btn sec" style="margin-top:8px" onclick="$('fi').click()">Cambia foto</button></div></div></div>
   <input id="fi" type="file" accept="image/*" style="display:none" onchange="caricaF(this)">
   <h2 class="sec">Sentiero · tappe</h2>${tappeHtml()}
-  <h2 class="sec">Impegni · tappa della ${att}</h2>${cards('sentiero',R.sentiero)||'<div class="empty">Nessun impegno: scrivi le mete per questa tappa.</div>'}${formV('sentiero','Aggiungi impegno','Il mio impegno / la mia meta',false,false)}
+  <h2 class="sec">Mete e impegni · tappa della ${att}</h2>${meteHtml(att)}
   <h2 class="sec">Specialità</h2>${cards('specialita',R.specialita)||'<div class="empty">Nessuna specialità.</div>'}${formV('specialita','Aggiungi specialità','Nome della specialità',true,true)}
   <h2 class="sec">Brevetti di competenza</h2>${cards('brevetto',R.brevetti)||'<div class="empty">Nessun brevetto.</div>'}${formV('brevetto','Aggiungi brevetto','Nome del brevetto',true,true)}
   ${archivio([['sentiero',R.sentiero],['specialita',R.specialita],['brevetto',R.brevetti]])}
@@ -203,8 +229,9 @@ async function gestione(){G=await run('getGestione');
   <details id="dR" class="card"><summary id="sR">＋ Aggiungi ragazzo</summary><input type="hidden" id="rid"><input id="rn" placeholder="Nome e cognome">
   <input id="rs" placeholder="Squadriglia (es. Falchi)" list="sql"><datalist id="sql">${sqs.map(s=>`<option value="${E(s)}">`).join('')}</datalist>
   <select id="ra">${OA}</select><select id="rr"><option value="">Nessun ruolo</option><option>capo squadriglia</option><option>vice</option></select>
+  <select id="rx"><option value="">Esploratore o Guida?</option><option value="M">Esploratore (maschio)</option><option value="F">Guida (femmina)</option></select>
   <input id="rd" placeholder="Data di nascita (facoltativa)"><input id="rg" placeholder="Contatto genitore (facoltativo)"><button class="btn" onclick="salvaR()">Salva ragazzo</button></details>
-  ${G.ragazzi.map((r,i)=>`<div class="card"><div class="row">${av(r.id,r.nome,40)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.squadriglia)} · ${E(r.anno)}° anno · ${E(r.ruolo||'nessun ruolo')}</div></div></div>
+  ${G.ragazzi.map((r,i)=>`<div class="card"><div class="row">${av(r.id,r.nome,40)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.squadriglia)} · ${E(r.anno)}° anno · ${E(r.ruolo||'nessun ruolo')} · ${r.sesso==='M'?'Esploratore':r.sesso==='F'?'Guida':'<span class="lt">esploratore/guida da indicare</span>'}</div></div></div>
   <button class="btn sec" onclick="modificaR(${i})">Modifica</button><button class="btn dng" onclick="eliminaR(${i})">Elimina</button></div>`).join('')}
   ${G.archiviati.length?`<details class="card"><summary>📁 Ragazzi archiviati (${G.archiviati.length})</summary>${G.archiviati.map((r,i)=>`<div class="row" style="margin-top:12px">${av(r.id,r.nome,36)}<div class="grow"><b>${E(r.nome)}</b><div class="meta">${E(r.squadriglia)} · archiviato ${E(r.archiviato)}</div></div><button class="btn sec" style="margin:0" onclick="ripristinaR(${i})">Ripristina</button></div>`).join('')}</details>`:''}
   <h2 class="sec">Utenti con accesso</h2>
@@ -216,8 +243,8 @@ async function gestione(){G=await run('getGestione');
   <p class="meta">Le voci completate, i messaggi e le scadenze passate vanno in archivio e non si possono più modificare. I ragazzi avanzano di un anno e quelli di 4° anno vengono archiviati. Le voci non completate continuano.</p>
   <label class="l">Anno scout da archiviare</label><input id="al" value="${E(G.annoScout)}"><button class="btn dng" onclick="archiviaA()">Archivia anno scout</button>
   ${G.ultimoArchivio?`<p class="meta">Ultimo anno archiviato: ${E(G.ultimoArchivio)}</p>`:''}</div>`,'gestione')}
-function modificaR(i){const r=G.ragazzi[i];$('rid').value=r.id;$('rn').value=r.nome;$('rs').value=r.squadriglia;$('ra').value=r.anno;$('rr').value=r.ruolo;$('rd').value=r.data_nascita;$('rg').value=r.contatto_genitore;apri('dR','sR','Modifica ragazzo')}
-async function salvaR(){await run('salvaRagazzo',{id:$('rid').value,nome:$('rn').value,squadriglia:$('rs').value,anno:$('ra').value,ruolo:$('rr').value,data_nascita:$('rd').value,contatto_genitore:$('rg').value});gestione()}
+function modificaR(i){const r=G.ragazzi[i];$('rid').value=r.id;$('rn').value=r.nome;$('rs').value=r.squadriglia;$('ra').value=r.anno;$('rr').value=r.ruolo;$('rx').value=r.sesso||'';$('rd').value=r.data_nascita;$('rg').value=r.contatto_genitore;apri('dR','sR','Modifica ragazzo')}
+async function salvaR(){await run('salvaRagazzo',{id:$('rid').value,nome:$('rn').value,squadriglia:$('rs').value,anno:$('ra').value,ruolo:$('rr').value,sesso:$('rx').value,data_nascita:$('rd').value,contatto_genitore:$('rg').value});gestione()}
 async function eliminaR(i){if(confirm('Eliminare '+G.ragazzi[i].nome+'? Per non perdere lo storico è meglio archiviare l\'anno scout.')){await run('eliminaRagazzo',G.ragazzi[i].id);gestione()}}
 async function ripristinaR(i){await run('ripristinaRagazzo',G.archiviati[i].id);gestione()}
 function modificaU(i){const u=G.utenti[i];$('ue').value=u.email;$('ur').value=u.ruolo;$('us').value=u.squadriglia;apri('dU','sU','Modifica utente')}
